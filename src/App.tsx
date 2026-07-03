@@ -8,11 +8,17 @@ import type { Item } from './types/Item'
 
 import type { Loan } from './types/Loan'
 
+import { defaultContacts } from './data/contacts'
+
+import type { Contact } from './types/Contact'
+
 type View = 'home' | 'loan' | 'return' | 'edit' | 'history'
 
 function App() {
 
   const [view, setView] = useState<View>('home')
+
+  const [search, setSearch] = useState('')
 
   const [items, setItems] = useState<Item[]>(() => {
 
@@ -21,6 +27,14 @@ function App() {
     return saved ? JSON.parse(saved) : defaultItems
 
   })
+
+  const [contacts, setContacts] = useState<Contact[]>(() => {
+
+  const saved = localStorage.getItem('rzeczownik-contacts')
+
+  return saved ? JSON.parse(saved) : defaultContacts
+
+})
 
   const [loans, setLoans] = useState<Loan[]>(() => {
 
@@ -42,6 +56,15 @@ function App() {
 
   }, [loans])
 
+  useEffect(() => {
+
+  localStorage.setItem('rzeczownik-contacts', JSON.stringify(contacts))
+
+}, [contacts])
+
+  const activeLoansCount = loans.filter((loan) => !loan.returned).length
+
+
   const borrowedQuantity = (itemId: string) =>
 
     loans
@@ -58,21 +81,29 @@ function App() {
 
     item.quantity - borrowedQuantity(item.id)
 
-const returnLoan = (id: string) => {
+      const totalAvailable = items.reduce(
 
-  setLoans(
+  (sum, item) => sum + availableQuantity(item),
 
-    loans.map((loan) =>
+  0
 
-      loan.id === id ? { ...loan, returned: true } : loan
+)
+
+  const returnLoan = (id: string) => {
+
+    setLoans(
+
+      loans.map((loan) =>
+
+        loan.id === id ? { ...loan, returned: true } : loan
+
+      )
 
     )
 
-  )
+    setView('home')
 
-  setView('home')
-
-}
+  }
 
   const addItem = () => {
 
@@ -128,76 +159,113 @@ const returnLoan = (id: string) => {
 
         </header>
 
-{view === 'home' && (
+        {view === 'home' && (
 
-  <>
+          <>
 
-    <div className="main-actions">
+            <div className="main-actions">
 
-      <button className="primary" onClick={() => setView('loan')}>
+              <button className="primary" onClick={() => setView('loan')}>
 
-        🟢 Wypożycz
+                🟢 Wypożycz
 
-      </button>
+              </button>
 
-<button className="secondary" onClick={() => setView('return')}>
+              <button className="secondary" onClick={() => setView('return')}>
 
-  🔵 Oddaj
+                🔵 Oddaj{activeLoansCount > 0 && ` (${activeLoansCount})`}
 
-  {loans.filter((loan) => !loan.returned).length > 0 &&
+              </button>
 
-    ` (${loans.filter((loan) => !loan.returned).length})`}
+            </div>
 
-</button>
+            <div className="stats">
 
-    </div>
+  <div>
 
-    <div className="items">
+    <strong>{items.length}</strong>
 
-      {items.map((item) => (
+    <span>rzeczy</span>
 
-        <div className="item-card" key={item.id}>
+  </div>
 
-          <strong>{item.name}</strong>
+  <div>
 
-<p>
+    <strong>{totalAvailable}</strong>
 
-  {availableQuantity(item) === 0
+    <span>dostępne</span>
 
-    ? '🔴'
+  </div>
 
-    : availableQuantity(item) / item.quantity < 0.5
+  <div>
 
-    ? '🟡'
+    <strong>{activeLoansCount}</strong>
 
-    : '🟢'}{" "}
+    <span>wypożycz.</span>
 
-  {availableQuantity(item)} / {item.quantity} {item.unit}
+  </div>
 
-</p>
-        </div>
+</div>
 
-      ))}
+            <div className="items">
 
-    </div>
+              {[...items]
 
-    <div className="bottom-actions">
+                .sort((a, b) => {
 
-      <button className="ghost" onClick={() => setView('edit')}>
+                  const aRatio = availableQuantity(a) / a.quantity
 
-        ✏️ Edytuj sprzęt
+                  const bRatio = availableQuantity(b) / b.quantity
 
-      </button>
+                  return aRatio - bRatio
 
-      <button className="ghost" onClick={() => setView('history')}>
+                })
 
-        📜 Historia
+                .map((item) => {
 
-      </button>
+                  const available = availableQuantity(item)
 
-    </div>
+                  const ratio = item.quantity === 0 ? 0 : available / item.quantity
 
-  </>
+                  const status = available === 0 ? '🔴' : ratio < 0.5 ? '🟡' : '🟢'
+
+                  return (
+
+                    <div className="item-card" key={item.id}>
+
+                      <strong>{item.name}</strong>
+
+                      <p>
+
+                        {status} {available} / {item.quantity} {item.unit}
+
+                      </p>
+
+                    </div>
+
+                  )
+
+                })}
+
+            </div>
+
+            <div className="bottom-actions">
+
+              <button className="ghost" onClick={() => setView('edit')}>
+
+                ✏️ Edytuj
+
+              </button>
+
+              <button className="ghost" onClick={() => setView('history')}>
+
+                📜 Historia
+
+              </button>
+
+            </div>
+
+          </>
 
         )}
 
@@ -208,6 +276,10 @@ const returnLoan = (id: string) => {
             items={items}
 
             loans={loans}
+
+            contacts={contacts}
+
+            setContacts={setContacts}
 
             availableQuantity={availableQuantity}
 
@@ -301,19 +373,7 @@ const returnLoan = (id: string) => {
 
             <h2>Edytuj sprzęt</h2>
 
-{[...items]
-
-  .sort((a, b) => {
-
-    const aRatio = availableQuantity(a) / a.quantity
-
-    const bRatio = availableQuantity(b) / b.quantity
-
-    return aRatio - bRatio
-
-  })
-
-  .map((item) => (
+            {items.map((item) => (
 
               <div className="item-card" key={item.id}>
 
@@ -381,43 +441,65 @@ const returnLoan = (id: string) => {
 
             <h2>Historia</h2>
 
+            <input
+
+              placeholder="Szukaj osoby lub wydarzenia"
+
+              value={search}
+
+              onChange={(e) => setSearch(e.target.value)}
+
+            />
+
             {loans.length === 0 && <p>Brak historii.</p>}
 
-            {loans.map((loan) => (
+            {loans
 
-              <div className="item-card" key={loan.id}>
+              .filter((loan) =>
 
-                <strong>{loan.person}</strong>
+                `${loan.person} ${loan.event}`
 
-                <p>{loan.event || 'Bez wydarzenia'}</p>
+                  .toLowerCase()
 
-                <p>Zwrot: {loan.dueDate || 'brak daty'}</p>
+                  .includes(search.toLowerCase())
 
-                <ul>
+              )
 
-                  {loan.lines.map((line) => {
+              .map((loan) => (
 
-                    const item = items.find((item) => item.id === line.itemId)
+                <div className="item-card" key={loan.id}>
 
-                    return (
+                  <strong>{loan.person}</strong>
 
-                      <li key={line.itemId}>
+                  <p>{loan.event || 'Bez wydarzenia'}</p>
 
-                        {item?.name}: {line.quantity} {item?.unit}
+                  <p>Zwrot: {loan.dueDate || 'brak daty'}</p>
 
-                      </li>
+                  <ul>
 
-                    )
+                    {loan.lines.map((line) => {
 
-                  })}
+                      const item = items.find((item) => item.id === line.itemId)
 
-                </ul>
+                      return (
 
-                <p>{loan.returned ? '✅ Zwrócone' : '🟡 Wypożyczone'}</p>
+                        <li key={line.itemId}>
 
-              </div>
+                          {item?.name}: {line.quantity} {item?.unit}
 
-            ))}
+                        </li>
+
+                      )
+
+                    })}
+
+                  </ul>
+
+                  <p>{loan.returned ? '✅ Zwrócone' : '🟡 Wypożyczone'}</p>
+
+                </div>
+
+              ))}
 
           </>
 
@@ -437,6 +519,10 @@ type LoanViewProps = {
 
   loans: Loan[]
 
+  contacts: Contact[]
+
+  setContacts: React.Dispatch<React.SetStateAction<Contact[]>>
+
   availableQuantity: (item: Item) => number
 
   setLoans: React.Dispatch<React.SetStateAction<Loan[]>>
@@ -445,11 +531,16 @@ type LoanViewProps = {
 
 }
 
-function LoanView({
+function 
+LoanView({
 
   items,
 
   loans,
+
+  contacts,
+
+  setContacts,
 
   availableQuantity,
 
@@ -464,6 +555,8 @@ function LoanView({
   const [event, setEvent] = useState('')
 
   const [dueDate, setDueDate] = useState('')
+
+  const [newContact, setNewContact] = useState('')
 
   const [loanLines, setLoanLines] = useState<Record<string, number>>({})
 
@@ -509,29 +602,55 @@ function LoanView({
 
     }
 
-    setLoans([
+ const normalizedPerson = person.trim().toLowerCase()
 
-      ...loans,
+const contactExists = contacts.some(
 
-      {
+  (contact) => contact.name.trim().toLowerCase() === normalizedPerson
 
-        id: crypto.randomUUID(),
+)
 
-        person,
+if (!contactExists) {
 
-        event,
+  setContacts([
 
-        dueDate,
+    ...contacts,
 
-        lines,
+    {
 
-        returned: false,
+      id: crypto.randomUUID(),
 
-      },
+      name: person.trim(),
 
-    ])
+    },
 
-    setView('home')
+  ])
+
+}
+
+setLoans([
+
+  ...loans,
+
+  {
+
+    id: crypto.randomUUID(),
+
+    person: person.trim(),
+
+    event,
+
+    dueDate,
+
+    lines,
+
+    returned: false,
+
+  },
+
+])
+
+setView('home')
 
   }
 
@@ -547,15 +666,27 @@ function LoanView({
 
       <h2>Wypożycz</h2>
 
-      <input
+<input
 
-        placeholder="Osoba / organizacja"
+  list="contacts"
 
-        value={person}
+  placeholder="Osoba / organizacja"
 
-        onChange={(e) => setPerson(e.target.value)}
+  value={person}
 
-      />
+  onChange={(e) => setPerson(e.target.value)}
+
+/>
+
+<datalist id="contacts">
+
+  {contacts.map((contact) => (
+
+    <option key={contact.id} value={contact.name} />
+
+  ))}
+
+</datalist>
 
       <input
 
