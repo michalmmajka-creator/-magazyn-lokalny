@@ -1,3 +1,5 @@
+import { loadContactsFromFirebase, saveContactToFirebase } from './services/contactsService'
+
 import { useEffect, useState } from 'react'
 
 import './App.css'
@@ -61,6 +63,20 @@ function App() {
   localStorage.setItem('rzeczownik-contacts', JSON.stringify(contacts))
 
 }, [contacts])
+
+useEffect(() => {
+
+  loadContactsFromFirebase().then((firebaseContacts) => {
+
+    if (firebaseContacts.length > 0) {
+
+      setContacts(firebaseContacts)
+
+    }
+
+  })
+
+}, [])
 
   const activeLoansCount = loans.filter((loan) => !loan.returned).length
 
@@ -556,8 +572,6 @@ LoanView({
 
   const [dueDate, setDueDate] = useState('')
 
-  const [newContact, setNewContact] = useState('')
-
   const [loanLines, setLoanLines] = useState<Record<string, number>>({})
 
   const changeLoanQuantity = (item: Item, change: number) => {
@@ -612,19 +626,17 @@ const contactExists = contacts.some(
 
 if (!contactExists) {
 
-  setContacts([
+  const newContact = {
 
-    ...contacts,
+    id: crypto.randomUUID(),
 
-    {
+    name: person.trim(),
 
-      id: crypto.randomUUID(),
+  }
 
-      name: person.trim(),
+  setContacts([...contacts, newContact])
 
-    },
-
-  ])
+  saveContactToFirebase(newContact)
 
 }
 
