@@ -1,18 +1,38 @@
-import { loadContactsFromFirebase, saveContactToFirebase } from './services/contactsService'
-
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 
 import './App.css'
-
-import { defaultItems } from './data/items'
 
 import type { Item } from './types/Item'
 
 import type { Loan } from './types/Loan'
 
-import { defaultContacts } from './data/contacts'
-
 import type { Contact } from './types/Contact'
+
+import {
+
+  subscribeItems,
+
+  saveItemToFirebase,
+
+  deleteItemFromFirebase,
+
+} from './services/itemsService'
+
+import {
+
+  subscribeLoans,
+
+  saveLoanToFirebase,
+
+} from './services/loansService'
+
+import {
+
+  subscribeContacts,
+
+  saveContactToFirebase,
+
+} from './services/contactsService'
 
 type View = 'home' | 'loan' | 'return' | 'edit' | 'history'
 
@@ -22,64 +42,33 @@ function App() {
 
   const [search, setSearch] = useState('')
 
-  const [items, setItems] = useState<Item[]>(() => {
+  const [items, setItems] = useState<Item[]>([])
 
-    const saved = localStorage.getItem('rzeczownik-items')
+  const [loans, setLoans] = useState<Loan[]>([])
 
-    return saved ? JSON.parse(saved) : defaultItems
-
-  })
-
-  const [contacts, setContacts] = useState<Contact[]>(() => {
-
-  const saved = localStorage.getItem('rzeczownik-contacts')
-
-  return saved ? JSON.parse(saved) : defaultContacts
-
-})
-
-  const [loans, setLoans] = useState<Loan[]>(() => {
-
-    const saved = localStorage.getItem('rzeczownik-loans')
-
-    return saved ? JSON.parse(saved) : []
-
-  })
+  const [contacts, setContacts] = useState<Contact[]>([])
 
   useEffect(() => {
 
-    localStorage.setItem('rzeczownik-items', JSON.stringify(items))
+    const unsubscribeItems = subscribeItems(setItems)
 
-  }, [items])
+    const unsubscribeLoans = subscribeLoans(setLoans)
 
-  useEffect(() => {
+    const unsubscribeContacts = subscribeContacts(setContacts)
 
-    localStorage.setItem('rzeczownik-loans', JSON.stringify(loans))
+    return () => {
 
-  }, [loans])
+      unsubscribeItems()
 
-  useEffect(() => {
+      unsubscribeLoans()
 
-  localStorage.setItem('rzeczownik-contacts', JSON.stringify(contacts))
-
-}, [contacts])
-
-useEffect(() => {
-
-  loadContactsFromFirebase().then((firebaseContacts) => {
-
-    if (firebaseContacts.length > 0) {
-
-      setContacts(firebaseContacts)
+      unsubscribeContacts()
 
     }
 
-  })
-
-}, [])
+  }, [])
 
   const activeLoansCount = loans.filter((loan) => !loan.returned).length
-
 
   const borrowedQuantity = (itemId: string) =>
 
@@ -97,25 +86,15 @@ useEffect(() => {
 
     item.quantity - borrowedQuantity(item.id)
 
-      const totalAvailable = items.reduce(
+  const returnLoan = (loan: Loan) => {
 
-  (sum, item) => sum + availableQuantity(item),
+    saveLoanToFirebase({
 
-  0
+      ...loan,
 
-)
+      returned: true,
 
-  const returnLoan = (id: string) => {
-
-    setLoans(
-
-      loans.map((loan) =>
-
-        loan.id === id ? { ...loan, returned: true } : loan
-
-      )
-
-    )
+    })
 
     setView('home')
 
@@ -123,43 +102,43 @@ useEffect(() => {
 
   const addItem = () => {
 
-    setItems([
+    const newItem: Item = {
 
-      ...items,
+      id: crypto.randomUUID(),
 
-      {
+      name: 'Nowa rzecz',
 
-        id: crypto.randomUUID(),
+      quantity: 1,
 
-        name: 'Nowa rzecz',
+      unit: 'szt.',
 
-        quantity: 1,
+    }
 
-        unit: 'szt.',
-
-      },
-
-    ])
+    saveItemToFirebase(newItem)
 
   }
 
   const updateItem = (id: string, field: keyof Item, value: string | number) => {
 
-    setItems(
+    const item = items.find((item) => item.id === id)
 
-      items.map((item) =>
+    if (!item) return
 
-        item.id === id ? { ...item, [field]: value } : item
+    const updatedItem = {
 
-      )
+      ...item,
 
-    )
+      [field]: value,
+
+    }
+
+    saveItemToFirebase(updatedItem)
 
   }
 
   const deleteItem = (id: string) => {
 
-    setItems(items.filter((item) => item.id !== id))
+    deleteItemFromFirebase(id)
 
   }
 
@@ -169,11 +148,17 @@ useEffect(() => {
 
       <section className="card">
 
-        <header className="header">
+<header className="header">
 
-          <h1>📦 Rzeczownik</h1>
+  <h1>📦 Rzeczownik</h1>
 
-        </header>
+  <p className="organization-name">
+
+    Rada Osiedla Święta Katarzyna
+
+  </p>
+
+</header>
 
         {view === 'home' && (
 
@@ -195,43 +180,15 @@ useEffect(() => {
 
             </div>
 
-            <div className="stats">
-
-  <div>
-
-    <strong>{items.length}</strong>
-
-    <span>rzeczy</span>
-
-  </div>
-
-  <div>
-
-    <strong>{totalAvailable}</strong>
-
-    <span>dostępne</span>
-
-  </div>
-
-  <div>
-
-    <strong>{activeLoansCount}</strong>
-
-    <span>wypożycz.</span>
-
-  </div>
-
-</div>
-
             <div className="items">
 
               {[...items]
 
                 .sort((a, b) => {
 
-                  const aRatio = availableQuantity(a) / a.quantity
+                  const aRatio = a.quantity === 0 ? 0 : availableQuantity(a) / a.quantity
 
-                  const bRatio = availableQuantity(b) / b.quantity
+                  const bRatio = b.quantity === 0 ? 0 : availableQuantity(b) / b.quantity
 
                   return aRatio - bRatio
 
@@ -295,11 +252,7 @@ useEffect(() => {
 
             contacts={contacts}
 
-            setContacts={setContacts}
-
             availableQuantity={availableQuantity}
-
-            setLoans={setLoans}
 
             setView={setView}
 
@@ -357,13 +310,7 @@ useEffect(() => {
 
                   </ul>
 
-                  <button
-
-                    className="secondary"
-
-                    onClick={() => returnLoan(loan.id)}
-
-                  >
+                  <button className="secondary" onClick={() => returnLoan(loan)}>
 
                     Oddaj
 
@@ -521,9 +468,15 @@ useEffect(() => {
 
         )}
 
-      </section>
+  <footer className="app-footer">
 
-    </main>
+    Rzeczownik v1.0    kontakt@domoffon.pl
+
+  </footer>
+
+</section>
+
+</main>
 
   )
 
@@ -537,30 +490,19 @@ type LoanViewProps = {
 
   contacts: Contact[]
 
-  setContacts: React.Dispatch<React.SetStateAction<Contact[]>>
-
   availableQuantity: (item: Item) => number
 
-  setLoans: React.Dispatch<React.SetStateAction<Loan[]>>
-
-  setView: React.Dispatch<React.SetStateAction<View>>
+  setView: Dispatch<SetStateAction<View>>
 
 }
 
-function 
-LoanView({
+function LoanView({
 
   items,
 
-  loans,
-
   contacts,
 
-  setContacts,
-
   availableQuantity,
-
-  setLoans,
 
   setView,
 
@@ -616,53 +558,45 @@ LoanView({
 
     }
 
- const normalizedPerson = person.trim().toLowerCase()
+    const normalizedPerson = person.trim().toLowerCase()
 
-const contactExists = contacts.some(
+    const contactExists = contacts.some(
 
-  (contact) => contact.name.trim().toLowerCase() === normalizedPerson
+      (contact) => contact.name.trim().toLowerCase() === normalizedPerson
 
-)
+    )
 
-if (!contactExists) {
+    if (!contactExists) {
 
-  const newContact = {
+      saveContactToFirebase({
 
-    id: crypto.randomUUID(),
+        id: crypto.randomUUID(),
 
-    name: person.trim(),
+        name: person.trim(),
 
-  }
+      })
 
-  setContacts([...contacts, newContact])
+    }
 
-  saveContactToFirebase(newContact)
+    const newLoan: Loan = {
 
-}
+      id: crypto.randomUUID(),
 
-setLoans([
+      person: person.trim(),
 
-  ...loans,
+      event,
 
-  {
+      dueDate,
 
-    id: crypto.randomUUID(),
+      lines,
 
-    person: person.trim(),
+      returned: false,
 
-    event,
+    }
 
-    dueDate,
+    saveLoanToFirebase(newLoan)
 
-    lines,
-
-    returned: false,
-
-  },
-
-])
-
-setView('home')
+    setView('home')
 
   }
 
@@ -678,27 +612,27 @@ setView('home')
 
       <h2>Wypożycz</h2>
 
-<input
+      <input
 
-  list="contacts"
+        list="contacts"
 
-  placeholder="Osoba / organizacja"
+        placeholder="Osoba / organizacja"
 
-  value={person}
+        value={person}
 
-  onChange={(e) => setPerson(e.target.value)}
+        onChange={(e) => setPerson(e.target.value)}
 
-/>
+      />
 
-<datalist id="contacts">
+      <datalist id="contacts">
 
-  {contacts.map((contact) => (
+        {contacts.map((contact) => (
 
-    <option key={contact.id} value={contact.name} />
+          <option key={contact.id} value={contact.name} />
 
-  ))}
+        ))}
 
-</datalist>
+      </datalist>
 
       <input
 

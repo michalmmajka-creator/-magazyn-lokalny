@@ -54,6 +54,24 @@ body {
 
   font-weight: 900;
 
+  color: #111827;
+
+}
+
+.organization-name {
+
+  margin: 6px 0 20px;
+
+  text-align: center;
+
+  font-size: 0.95rem;
+
+  color: #6b7280;
+
+  font-weight: 500;
+
+  letter-spacing: 0.3px;
+
 }
 
 .items {
@@ -140,6 +158,14 @@ button {
 
   cursor: pointer;
 
+  transition: 0.2s;
+
+}
+
+button:hover {
+
+  transform: translateY(-1px);
+
 }
 
 .primary {
@@ -214,46 +240,47 @@ h2 {
 
 .counter button {
 
-    width: 48px;
+  width: 48px;
 
-    height: 48px;
+  height: 48px;
 
-    margin: 0;
+  margin: 0;
 
-    border-radius: 50%;
+  border-radius: 50%;
 
-    font-size: 28px;
+  font-size: 28px;
 
-    font-weight: bold;
+  font-weight: bold;
 
-    padding: 0;
+  padding: 0;
 
-    background: #f3f4f6;
+  background: #f3f4f6;
 
-    color: #111827;
+  color: #111827;
 
-    border: 1px solid #d1d5db;
-    .counter button:hover {
+  border: 1px solid #d1d5db;
 
-    background: #e5e7eb;
+}
+
+.counter button:hover {
+
+  background: #e5e7eb;
 
 }
 
 .counter button:active {
 
-    transform: scale(0.95);
-
-}
+  transform: scale(0.95);
 
 }
 
 .counter span {
 
-  font-size: 24px;
+  font-size: 28px;
 
-  font-weight: 900;
+  font-weight: 700;
 
-  min-width: 40px;
+  min-width: 50px;
 
   text-align: center;
 
@@ -264,22 +291,12 @@ ul {
   padding-left: 20px;
 
 }
-.counter span {
 
-    font-size: 28px;
-
-    font-weight: 700;
-
-    min-width: 50px;
-
-    text-align: center;
-
-}
 .stats {
 
   display: grid;
 
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
 
   gap: 10px;
 
@@ -324,5 +341,17 @@ ul {
   color: #6b7280;
 
   font-weight: 700;
+
+}
+
+.app-footer {
+
+  margin-top: 28px;
+
+  text-align: center;
+
+  font-size: 0.8rem;
+
+  color: #9ca3af;
 
 }

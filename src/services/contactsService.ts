@@ -1,28 +1,46 @@
-import { collection, getDocs, setDoc, doc } from "firebase/firestore"
+import { collection, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore'
 
-import { db } from "../firebase"
+import { db } from '../firebase'
 
-import type { Contact } from "../types/Contact"
+import { defaultContacts } from '../data/contacts'
 
-const contactsCollection = collection(db, "contacts")
+import type { Contact } from '../types/Contact'
 
-export async function loadContactsFromFirebase(): Promise<Contact[]> {
+const ORG_ID = 'ro-swieta-katarzyna'
 
-  const snapshot = await getDocs(contactsCollection)
+const contactsCollection = collection(db, 'organizations', ORG_ID, 'contacts')
 
-  return snapshot.docs.map((document) => ({
+export function subscribeContacts(callback: (contacts: Contact[]) => void) {
 
-    id: document.id,
+  return onSnapshot(contactsCollection, async (snapshot) => {
 
-    ...(document.data() as Omit<Contact, "id">),
+    if (snapshot.empty) {
 
-  }))
+      const batch = writeBatch(db)
+
+      defaultContacts.forEach((contact) => {
+
+        batch.set(doc(contactsCollection, contact.id), contact)
+
+      })
+
+      await batch.commit()
+
+      callback(defaultContacts)
+
+      return
+
+    }
+
+    callback(snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Contact)))
+
+  })
 
 }
 
-export async function saveContactToFirebase(contact: Contact) {
+export function saveContactToFirebase(contact: Contact) {
 
-  await setDoc(doc(db, "contacts", contact.id), {
+  return setDoc(doc(contactsCollection, contact.id), {
 
     name: contact.name,
 
